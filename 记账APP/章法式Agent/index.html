@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>记账本</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --primary: #2f6fed;
+    --primary-dark: #2456b8;
+    --text: #222;
+    --muted: #8a919c;
+    --border: #e6e8ec;
+    --red: #e5484d;
+    --green: #1a9e5c;
+    --shadow: 0 2px 12px rgba(0,0,0,.06);
+    --radius: 12px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+    padding: 20px 16px 90px;
+  }
+
+  /* ---------- 通用 ---------- */
+  h1 { font-size: 22px; margin-bottom: 16px; }
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .btn {
+    display: inline-block;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 15px;
+    cursor: pointer;
+    background: var(--primary);
+    color: #fff;
+    transition: background .15s;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn.ghost:hover { color: var(--text); background: #f0f2f5; }
+  .btn.danger { background: var(--red); }
+  .btn.danger:hover { background: #c93a3f; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 15px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid rgba(47,111,237,.3); border-color: var(--primary); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #eef3ff; color: var(--primary); }
+  .tag.income { background: #e7f6ee; color: var(--green); }
+  .amount { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .amount.income { color: var(--green); }
+  .amount.expense { color: var(--red); }
+
+  /* ---------- 汇总 ---------- */
+  .summary { display: flex; gap: 12px; }
+  .summary .card { flex: 1; margin-bottom: 0; text-align: center; }
+  .summary .num { font-size: 20px; margin-top: 6px; }
+  .summary .lbl { font-size: 13px; color: var(--muted); }
+
+  /* ---------- 列表 ---------- */
+  .list-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 10px;
+  }
+  .list-item .info { flex: 1; min-width: 0; }
+  .list-item .title { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-item .meta { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+  .del-btn {
+    border: none; background: transparent; color: var(--muted);
+    font-size: 14px; cursor: pointer; padding: 6px; border-radius: 6px;
+  }
+  .del-btn:hover { color: var(--red); background: #fdecec; }
+
+  /* ---------- 分组标题 ---------- */
+  .group-title { font-size: 13px; color: var(--muted); margin: 14px 4px 8px; }
+
+  /* ---------- 空状态 / 加载 / 错误 ---------- */
+  .state-box { text-align: center; padding: 48px 16px; color: var(--muted); }
+  .state-box .icon { font-size: 42px; margin-bottom: 12px; }
+  .state-box .msg { font-size: 14px; }
+  .spinner {
+    width: 28px; height: 28px; margin: 0 auto 12px;
+    border: 3px solid var(--border); border-top-color: var(--primary);
+    border-radius: 50%; animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- 弹窗 ---------- */
+  .modal-mask {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.4);
+    display: none; align-items: flex-end; justify-content: center;
+    z-index: 100;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    background: #fff;
+    width: 100%; max-width: 480px;
+    border-radius: 16px 16px 0 0;
+    padding: 20px 16px 28px;
+    animation: slideUp .22s ease;
+    max-height: 88vh; overflow-y: auto;
+  }
+  @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .modal h2 { font-size: 17px; margin-bottom: 8px; }
+  .modal .actions { display: flex; gap: 10px; margin-top: 20px; }
+  .seg { display: flex; gap: 8px; margin-top: 4px; }
+  .seg button {
+    flex: 1; padding: 9px 0; font-size: 14px; cursor: pointer;
+    border: 1px solid var(--border); background: #fff; color: var(--muted); border-radius: 8px;
+  }
+  .seg button.active-expense { background: #fdecec; border-color: var(--red); color: var(--red); }
+  .seg button.active-income { background: #e7f6ee; border-color: var(--green); color: var(--green); }
+
+  /* ---------- 抽屉（导入/导出） ---------- */
+  .drawer-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.35);
+    display: none; z-index: 90;
+  }
+  .drawer-mask.show { display: block; }
+  .drawer {
+    position: fixed; top: 0; right: -320px; bottom: 0;
+    width: 300px; max-width: 85vw;
+    background: #fff; box-shadow: -4px 0 20px rgba(0,0,0,.1);
+    transition: right .25s ease; z-index: 95;
+    padding: 20px 16px;
+  }
+  .drawer.open { right: 0; }
+  .drawer h3 { font-size: 16px; margin-bottom: 14px; }
+  .drawer .tip { font-size: 12px; color: var(--muted); line-height: 1.6; margin-bottom: 10px; }
+  #importFile { display: none; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed; top: 24px; left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: rgba(30,30,30,.92); color: #fff;
+    padding: 10px 18px; border-radius: 8px; font-size: 14px;
+    z-index: 200; transition: transform .25s ease; pointer-events: none;
+    max-width: 86vw;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .topbar .actions { display: flex; gap: 8px; }
+  .icon-btn {
+    border: none; background: var(--card); border-radius: 8px;
+    width: 36px; height: 36px; font-size: 16px; cursor: pointer;
+    box-shadow: var(--shadow);
+  }
+  .icon-btn:hover { background: #f0f2f5; }
+
+  /* ---------- 悬浮添加按钮 ---------- */
+  .fab {
+    position: fixed; right: max(16px, calc((100vw - 480px)/2 - 16px)); bottom: 28px;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--primary); color: #fff; font-size: 28px;
+    border: none; cursor: pointer; box-shadow: 0 4px 16px rgba(47,111,237,.4);
+    z-index: 50;
+  }
+  .fab:hover { background: var(--primary-dark); }
+  .fab:disabled { opacity: .5; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <h1 style="margin:0">记账本</h1>
+    <div class="actions">
+      <button class="icon-btn" id="drawerBtn" title="导入 / 导出">⇅</button>
+    </div>
+  </div>
+
+  <!-- 汇总 -->
+  <div class="summary" id="summaryArea"></div>
+
+  <!-- 列表 -->
+  <div id="listArea" style="margin-top:14px"></div>
+</div>
+
+<!-- 悬浮添加按钮 -->
+<button class="fab" id="fabBtn" title="记一笔">＋</button>
+
+<!-- 记账弹窗 -->
+<div class="modal-mask" id="recordModal">
+  <div class="modal">
+    <h2 id="modalTitle">记一笔</h2>
+    <div class="seg" id="typeSeg">
+      <button type="button" data-type="expense" class="active-expense">支出</button>
+      <button type="button" data-type="income">收入</button>
+    </div>
+    <label>金额（元）</label>
+    <input type="number" id="fAmount" min="0" step="0.01" placeholder="0.00" inputmode="decimal">
+    <label>分类</label>
+    <select id="fCategory"></select>
+    <label>备注</label>
+    <input type="text" id="fNote" maxlength="50" placeholder="可选，最多 50 字">
+    <label>日期</label>
+    <input type="date" id="fDate">
+    <div class="actions">
+      <button class="btn ghost" id="cancelBtn">取消</button>
+      <button class="btn" id="saveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导入/导出抽屉 -->
+<div class="drawer-mask" id="drawerMask"></div>
+<div class="drawer" id="drawer">
+  <h3>数据管理</h3>
+  <p class="tip">数据保存在浏览器 localStorage（键：app_rule_records）。导出为 JSON 文件；导入会覆盖当前数据，建议先导出备份。</p>
+  <div class="row">
+    <button class="btn" id="exportBtn">导出 JSON</button>
+    <button class="btn ghost" id="importBtn">导入 JSON</button>
+  </div>
+  <p class="tip" style="margin-top:16px">或粘贴 JSON 导入：</p>
+  <textarea id="importText" rows="4" style="width:100%;padding:10px;font-size:13px;border:1px solid var(--border);border-radius:8px;resize:vertical" placeholder='[{"id":"...","type":"expense","amount":12.5,"category":"餐饮","note":"","date":"2026-12-22"}]'></textarea>
+  <div style="margin-top:10px;display:flex;gap:8px">
+    <button class="btn danger" id="pasteImportBtn" style="flex:1">粘贴导入</button>
+    <button class="btn danger" id="clearAllBtn">清空全部</button>
+  </div>
+  <input type="file" id="importFile" accept="application/json,.json">
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============ 存储层 ============ */
+  var STORE_KEY = 'app_rule_records';
+  var LOAD_DELAY_MS = 250; // 模拟加载，用于展示加载态
+
+  function loadRecords() {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          if (!raw) return resolve([]);
+          var data = JSON.parse(raw);
+          if (!Array.isArray(data)) throw new Error('数据格式错误');
+          resolve(data);
+        } catch (e) {
+          reject(new Error('读取本地数据失败：' + e.message));
+        }
+      }, LOAD_DELAY_MS);
+    });
+  }
+
+  function saveRecords(records) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(records));
+      return true;
+    } catch (e) {
+      toast('保存失败：' + e.message);
+      return false;
+    }
+  }
+
+  /* ============ 状态 ============ */
+  var records = [];
+  var loading = true;
+  var loadError = null;
+  var currentType = 'expense';
+  var editingId = null;
+
+  var CATEGORIES = {
+    expense: ['餐饮', '交通', '购物', '娱乐', '居住', '医疗', '教育', '其他'],
+    income: ['工资', '奖金', '理财', '兼职', '其他']
+  };
+
+  /* ============ DOM ============ */
+  var $ = function (id) { return document.getElementById(id); };
+  var summaryArea = $('summaryArea');
+  var listArea = $('listArea');
+  var modal = $('recordModal');
+  var drawer = $('drawer');
+  var drawerMask = $('drawerMask');
+
+  /* ============ Toast ============ */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  /* ============ 渲染 ============ */
+  function render() {
+    if (loading) { renderLoading(); return; }
+    if (loadError) { renderError(); return; }
+    if (records.length === 0) { renderEmpty(); return; }
+    renderList();
+  }
+
+  function renderLoading() {
+    summaryArea.innerHTML = '';
+    listArea.innerHTML =
+      '<div class="card"><div class="state-box">' +
+      '<div class="spinner"></div><div class="msg">加载中…</div>' +
+      '</div></div>';
+    $('fabBtn').disabled = true;
+  }
+
+  function renderError() {
+    summaryArea.innerHTML = '';
+    listArea.innerHTML =
+      '<div class="card"><div class="state-box">' +
+      '<div class="icon">⚠️</div>' +
+      '<div class="msg">' + escapeHtml(loadError) + '</div>' +
+      '<button class="btn" style="margin-top:16px" onclick="window.__ledgerReload()">重试</button>' +
+      '</div></div>';
+    $('fabBtn').disabled = true;
+  }
+
+  function renderEmpty() {
+    summaryArea.innerHTML =
+      '<div class="card"><div class="lbl">本月支出</div><div class="num amount expense">0.00</div></div>' +
+      '<div class="card"><div class="lbl">本月收入</div><div class="num amount income">0.00</div></div>';
+    listArea.innerHTML =
+      '<div class="card"><div class="state-box">' +
+      '<div class="icon">🧾</div>' +
+      '<div class="msg">还没有记录，点右下角「＋」记一笔吧</div>' +
+      '</div></div>';
+    $('fabBtn').disabled = false;
+  }
+
+  function renderList() {
+    $('fabBtn').disabled = false;
+    // 汇总（本月）
+    var now = new Date();
+    var prefix = now.getFullYear() + '-' + pad(now.getMonth() + 1);
+    var exp = 0, inc = 0;
+    records.forEach(function (r) {
+      if (r.date && r.date.indexOf(prefix) === 0) {
+        if (r.type === 'expense') exp += r.amount;
+        else inc += r.amount;
+      }
+    });
+    summaryArea.innerHTML =
+      '<div class="card"><div class="lbl">本月支出</div><div class="num amount expense">' + fmt(exp) + '</div></div>' +
+      '<div class="card"><div class="lbl">本月收入</div><div class="num amount income">' + fmt(inc) + '</div></div>';
+
+    // 按日期倒序分组
+    var groups = {};
+    var order = [];
+    records.slice().sort(function (a, b) {
+      if (a.date === b.date) return (b.id < a.id ? -1 : 1);
+      return a.date < b.date ? 1 : -1;
+    }).forEach(function (r) {
+      var key = r.date || '未知日期';
+      if (!groups[key]) { groups[key] = []; order.push(key); }
+      groups[key].push(r);
+    });
+
+    var html = '';
+    order.forEach(function (day) {
+      html += '<div class="group-title">' + escapeHtml(day) + '</div>';
+      groups[day].forEach(function (r) {
+        html +=
+          '<div class="list-item">' +
+          '  <div class="info">' +
+          '    <div class="title">' + escapeHtml(r.note || r.category) + '</div>' +
+          '    <div class="meta"><span class="tag ' + (r.type === 'income' ? 'income' : '') + '">' + escapeHtml(r.category) + '</span>' + (r.note ? escapeHtml(r.note) : '') + '</div>' +
+          '  </div>' +
+          '  <div class="amount ' + r.type + '">' + (r.type === 'expense' ? '-' : '+') + fmt(r.amount) + '</div>' +
+          '  <button class="del-btn" data-del="' + r.id + '" title="删除">✕</button>' +
+          '</div>';
+      });
+    });
+    listArea.innerHTML = html;
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmt(n) { return (Math.round(n * 100) / 100).toFixed(2); }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  /* ============ 数据操作 ============ */
+  function refresh() { render(); }
+
+  function upsertRecord(rec) {
+    if (editingId) {
+      for (var i = 0; i < records.length; i++) {
+        if (records[i].id === editingId) {
+          records[i] = rec;
+          break;
+        }
+      }
+    } else {
+      records.push(rec);
+    }
+    if (!saveRecords(records)) return;
+    refresh();
+    toast(editingId ? '已更新' : '已记账 ' + fmt(rec.amount) + ' 元');
+    closeRecordModal();
+  }
+
+  function deleteRecord(id) {
+    var rec = null;
+    records.forEach(function (r) { if (r.id === id) rec = r; });
+    if (!rec) return;
+    if (!confirm('确定删除这笔「' + (rec.note || rec.category) + '」记录吗？')) return;
+    records = records.filter(function (r) { return r.id !== id; });
+    saveRecords(records);
+    refresh();
+    toast('已删除');
+  }
+
+  /* ============ 记账弹窗 ============ */
+  function openRecordModal(rec) {
+    editingId = rec ? rec.id : null;
+    $('modalTitle').textContent = rec ? '编辑记录' : '记一笔';
+    currentType = rec ? rec.type : 'expense';
+    updateSeg();
+    fillCategories();
+    $('fAmount').value = rec ? rec.amount : '';
+    $('fNote').value = rec ? (rec.note || '') : '';
+    $('fDate').value = rec ? rec.date : todayStr();
+    modal.classList.add('show');
+    setTimeout(function () { $('fAmount').focus(); }, 60);
+  }
+  function closeRecordModal() { modal.classList.remove('show'); editingId = null; }
+
+  function updateSeg() {
+    var btns = document.querySelectorAll('#typeSeg button');
+    btns.forEach(function (b) {
+      b.className = '';
+      if (b.dataset.type === currentType) {
+        b.className = currentType === 'expense' ? 'active-expense' : 'active-income';
+      }
+    });
+  }
+
+  function fillCategories() {
+    var sel = $('fCategory');
+    sel.innerHTML = CATEGORIES[currentType].map(function (c) {
+      return '<option value="' + c + '">' + c + '</option>';
+    }).join('');
+  }
+
+  function saveRecord() {
+    var amount = parseFloat($('fAmount').value);
+    if (isNaN(amount) || amount <= 0) { toast('请输入大于 0 的金额'); return; }
+    if (amount > 99999999) { toast('金额过大'); return; }
+    var category = $('fCategory').value || '其他';
+    var note = $('fNote').value.trim();
+    var date = $('fDate').value;
+    if (!date) { toast('请选择日期'); return; }
+    upsertRecord({
+      id: editingId || ('r' + Date.now() + Math.floor(Math.random() * 1000)),
+      type: currentType,
+      amount: Math.round(amount * 100) / 100,
+      category: category,
+      note: note,
+      date: date
+    });
+  }
+
+  /* ============ 导入 / 导出 ============ */
+  function exportJson() {
+    try {
+      var blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '记账本_' + todayStr() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      toast('已导出 ' + records.length + ' 条记录');
+    } catch (e) {
+      toast('导出失败：' + e.message);
+    }
+  }
+
+  function parseImport(text) {
+    var data = JSON.parse(text);
+    if (!Array.isArray(data)) throw new Error('应为 JSON 数组');
+    var out = [];
+    data.forEach(function (r, i) {
+      if (!r || typeof r !== 'object') throw new Error('第 ' + (i + 1) + ' 条格式错误');
+      var amount = parseFloat(r.amount);
+      if (isNaN(amount) || amount <= 0) throw new Error('第 ' + (i + 1) + ' 条金额无效');
+      out.push({
+        id: typeof r.id === 'string' ? r.id : ('r' + Date.now() + i),
+        type: r.type === 'income' ? 'income' : 'expense',
+        amount: Math.round(amount * 100) / 100,
+        category: String(r.category || '其他').slice(0, 20),
+        note: String(r.note || '').slice(0, 50),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date : todayStr()
+      });
+    });
+    return out;
+  }
+
+  function doImport(text, label) {
+    try {
+      var imported = parseImport(text);
+      records = imported;
+      if (!saveRecords(records)) return;
+      loading = false; loadError = null;
+      refresh();
+      toast('导入成功：' + imported.length + ' 条记录');
+      closeDrawer();
+    } catch (e) {
+      toast(label + '失败：' + e.message);
+    }
+  }
+
+  /* ============ 抽屉 ============ */
+  function openDrawer() { drawer.classList.add('open'); drawerMask.classList.add('show'); }
+  function closeDrawer() { drawer.classList.remove('open'); drawerMask.classList.remove('show'); }
+
+  /* ============ 事件绑定 ============ */
+  $('fabBtn').addEventListener('click', function () {
+    if (!loading && !loadError) openRecordModal(null);
+  });
+  $('cancelBtn').addEventListener('click', closeRecordModal);
+  $('saveBtn').addEventListener('click', saveRecord);
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeRecordModal(); });
+
+  document.querySelectorAll('#typeSeg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      currentType = b.dataset.type;
+      updateSeg();
+      fillCategories();
+    });
+  });
+
+  listArea.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-del]');
+    if (btn) deleteRecord(btn.dataset.del);
+  });
+
+  $('drawerBtn').addEventListener('click', openDrawer);
+  $('drawerMask').addEventListener('click', closeDrawer);
+  $('exportBtn').addEventListener('click', exportJson);
+  $('importBtn').addEventListener('click', function () { $('importFile').click(); });
+  $('importFile').addEventListener('change', function () {
+    var f = this.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { doImport(reader.result, '文件导入'); };
+    reader.onerror = function () { toast('读取文件失败'); };
+    reader.readAsText(f);
+    this.value = '';
+  });
+  $('pasteImportBtn').addEventListener('click', function () {
+    var text = $('importText').value.trim();
+    if (!text) { toast('请粘贴 JSON 内容'); return; }
+    doImport(text, '粘贴导入');
+    $('importText').value = '';
+  });
+  $('clearAllBtn').addEventListener('click', function () {
+    if (!confirm('确定清空全部 ' + records.length + ' 条记录吗？此操作不可恢复。')) return;
+    records = [];
+    saveRecords(records);
+    refresh();
+    toast('已清空');
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (modal.classList.contains('show')) closeRecordModal();
+      if (drawer.classList.contains('open')) closeDrawer();
+    }
+  });
+
+  window.__ledgerReload = function () {
+    loading = true; loadError = null;
+    render();
+    loadRecords().then(function (list) {
+      records = list; loading = false; refresh();
+    }).catch(function (e) {
+      loadError = e.message; loading = false; refresh();
+    });
+  };
+
+  /* ============ 启动 ============ */
+  render();
+  window.__ledgerReload();
+})();
+</script>
+</body>
+</html>

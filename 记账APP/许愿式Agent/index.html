@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>记账本</title>
+<style>
+  :root {
+    --primary: #4f7cff;
+    --primary-dark: #3a5fd9;
+    --danger: #e05252;
+    --income: #2eb872;
+    --expense: #e05252;
+    --bg: #f5f6fa;
+    --card: #ffffff;
+    --text: #2b2f38;
+    --muted: #8a90a0;
+    --border: #e8eaf0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 96px;
+  }
+  .app {
+    width: 100%;
+    max-width: 520px;
+  }
+  header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff;
+    border-radius: 16px 16px 0 0;
+    padding: 20px 20px 16px;
+  }
+  header h1 { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+  .summary {
+    display: flex;
+    gap: 12px;
+  }
+  .summary .box {
+    flex: 1;
+    background: rgba(255,255,255,.15);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .summary .box .label { font-size: 12px; opacity: .85; }
+  .summary .box .value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+
+  .card {
+    background: var(--card);
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card:last-child { border-radius: 0 0 16px 16px; border-bottom: none; }
+
+  /* 表单 */
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  .form-row input, .form-row select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+    background: #fafbfd;
+  }
+  .form-row input:focus, .form-row select:focus { border-color: var(--primary); background: #fff; }
+  .type-switch {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .type-switch button {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fafbfd;
+    font-size: 15px;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all .15s;
+  }
+  .type-switch button.active.expense { background: #fdeeee; border-color: var(--expense); color: var(--expense); font-weight: 600; }
+  .type-switch button.active.income { background: #e9f8f1; border-color: var(--income); color: var(--income); font-weight: 600; }
+
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn:disabled { background: #c3c9d8; cursor: not-allowed; }
+
+  /* 列表 */
+  .list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px 8px;
+    background: var(--card);
+  }
+  .list-header .count { font-size: 13px; color: var(--muted); }
+  .list {
+    background: var(--card);
+    border-radius: 0 0 16px 16px;
+    padding-bottom: 8px;
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+  }
+  .item .icon {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .item.expense .icon { background: #fdeeee; }
+  .item.income .icon { background: #e9f8f1; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .title { font-size: 15px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .item .title .cat {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+    background: #f0f2f7;
+    border-radius: 4px;
+    padding: 1px 6px;
+  }
+  .item .note { font-size: 13px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .amount { font-size: 16px; font-weight: 700; white-space: nowrap; }
+  .item.expense .amount { color: var(--expense); }
+  .item.income .amount { color: var(--income); }
+  .item .del {
+    border: none;
+    background: none;
+    color: #c0c4ce;
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  .item .del:hover { color: var(--danger); background: #fdeeee; }
+
+  /* 空状态 */
+  .empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+  .empty .emoji { font-size: 40px; margin-bottom: 10px; }
+  .empty p { font-size: 14px; }
+
+  /* 加载骨架 */
+  .skeleton {
+    border-top: 1px solid var(--border);
+    padding: 14px 20px;
+  }
+  .skeleton .bar {
+    height: 14px;
+    background: linear-gradient(90deg, #eef0f5 25%, #f7f8fb 50%, #eef0f5 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.2s infinite;
+    border-radius: 6px;
+    margin-bottom: 8px;
+  }
+  .skeleton .bar.short { width: 55%; }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 32px;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(30,33,42,.92);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 24px;
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s, transform .25s;
+    z-index: 99;
+    max-width: 80vw;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>📒 记账本</h1>
+    <div class="summary">
+      <div class="box"><div class="label">收入</div><div class="value" id="sumIncome">0.00</div></div>
+      <div class="box"><div class="label">支出</div><div class="value" id="sumExpense">0.00</div></div>
+      <div class="box"><div class="label">结余</div><div class="value" id="sumBalance">0.00</div></div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="type-switch">
+      <button type="button" id="btnExpense" class="active expense">支出</button>
+      <button type="button" id="btnIncome">收入</button>
+    </div>
+    <form id="form" autocomplete="off">
+      <div class="form-row">
+        <label for="amount">金额</label>
+        <input type="number" id="amount" placeholder="0.00" step="0.01" min="0.01" required>
+      </div>
+      <div class="form-row">
+        <label for="category">分类</label>
+        <select id="category"></select>
+      </div>
+      <div class="form-row">
+        <label for="date">日期</label>
+        <input type="date" id="date" required>
+      </div>
+      <div class="form-row">
+        <label for="note">备注（可选）</label>
+        <input type="text" id="note" placeholder="如：午餐" maxlength="50">
+      </div>
+      <button class="btn" type="submit" id="submitBtn">记一笔</button>
+    </form>
+  </div>
+
+  <div class="list-header">
+    <strong>明细</strong>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="list" id="list"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'app-wish-ledger';
+
+  var CATEGORIES = {
+    expense: [
+      { name: '餐饮', icon: '🍜' },
+      { name: '交通', icon: '🚌' },
+      { name: '购物', icon: '🛒' },
+      { name: '居住', icon: '🏠' },
+      { name: '娱乐', icon: '🎮' },
+      { name: '医疗', icon: '💊' },
+      { name: '其他', icon: '📦' }
+    ],
+    income: [
+      { name: '工资', icon: '💰' },
+      { name: '奖金', icon: '🎁' },
+      { name: '理财', icon: '📈' },
+      { name: '兼职', icon: '💼' },
+      { name: '其他', icon: '📦' }
+    ]
+  };
+
+  var state = {
+    type: 'expense',
+    loading: true,
+    items: []
+  };
+
+  // ---------- 存储 ----------
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) { state.items = []; return; }
+      var data = JSON.parse(raw);
+      state.items = Array.isArray(data) ? data.filter(function (i) {
+        return i && typeof i.id === 'string' &&
+               typeof i.amount === 'number' && i.amount > 0 &&
+               (i.type === 'expense' || i.type === 'income');
+      }) : [];
+    } catch (e) {
+      state.items = [];
+      showToast('数据读取失败，已重置为空账本');
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+      return true;
+    } catch (e) {
+      showToast('保存失败：浏览器存储不可用或已满，本笔未保留');
+      return false;
+    }
+  }
+
+  // ---------- 工具 ----------
+  function todayStr() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  function fmt(n) {
+    return n.toFixed(2);
+  }
+
+  function iconOf(cat) {
+    var all = CATEGORIES.expense.concat(CATEGORIES.income);
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].name === cat) return all[i].icon;
+    }
+    return '📦';
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  // ---------- 渲染 ----------
+  function renderCategories() {
+    var sel = document.getElementById('category');
+    sel.innerHTML = '';
+    CATEGORIES[state.type].forEach(function (c) {
+      var opt = document.createElement('option');
+      opt.value = c.name;
+      opt.textContent = c.icon + ' ' + c.name;
+      sel.appendChild(opt);
+    });
+  }
+
+  function renderSummary() {
+    var inc = 0, exp = 0;
+    state.items.forEach(function (i) {
+      if (i.type === 'income') inc += i.amount; else exp += i.amount;
+    });
+    document.getElementById('sumIncome').textContent = fmt(inc);
+    document.getElementById('sumExpense').textContent = fmt(exp);
+    document.getElementById('sumBalance').textContent = fmt(inc - exp);
+  }
+
+  function renderList() {
+    var list = document.getElementById('list');
+    document.getElementById('count').textContent = state.items.length + ' 笔';
+
+    if (state.loading) {
+      list.innerHTML =
+        '<div class="skeleton"><div class="bar"></div><div class="bar short"></div></div>' +
+        '<div class="skeleton"><div class="bar"></div><div class="bar short"></div></div>';
+      return;
+    }
+
+    if (state.items.length === 0) {
+      list.innerHTML =
+        '<div class="empty"><div class="emoji">🌱</div><p>还没有记录，记一笔吧</p></div>';
+      return;
+    }
+
+    var sorted = state.items.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (a.ts || 0) < (b.ts || 0) ? 1 : -1;
+    });
+
+    var html = '';
+    sorted.forEach(function (i) {
+      html +=
+        '<div class="item ' + i.type + '">' +
+          '<div class="icon">' + iconOf(i.category) + '</div>' +
+          '<div class="info">' +
+            '<div class="title">' + escapeHtml(i.category) +
+              ' <span class="cat">' + escapeHtml(i.date) + '</span></div>' +
+            (i.note ? '<div class="note">' + escapeHtml(i.note) + '</div>' : '') +
+          '</div>' +
+          '<div class="amount">' + (i.type === 'expense' ? '-' : '+') + fmt(i.amount) + '</div>' +
+          '<button class="del" data-id="' + i.id + '" title="删除">✕</button>' +
+        '</div>';
+    });
+    list.innerHTML = html;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function render() {
+    renderSummary();
+    renderList();
+  }
+
+  // ---------- 事件 ----------
+  function setType(t) {
+    state.type = t;
+    document.getElementById('btnExpense').classList.toggle('active', t === 'expense');
+    document.getElementById('btnIncome').classList.toggle('active', t === 'income');
+    renderCategories();
+  }
+
+  document.getElementById('btnExpense').addEventListener('click', function () { setType('expense'); });
+  document.getElementById('btnIncome').addEventListener('click', function () { setType('income'); });
+
+  document.getElementById('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var amountEl = document.getElementById('amount');
+    var amount = parseFloat(amountEl.value);
+    var dateEl = document.getElementById('date');
+
+    if (isNaN(amount) || amount <= 0) { showToast('请输入大于 0 的金额'); amountEl.focus(); return; }
+    if (amount > 999999999) { showToast('金额过大'); return; }
+    if (!dateEl.value) { showToast('请选择日期'); return; }
+
+    var item = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      type: state.type,
+      amount: Math.round(amount * 100) / 100,
+      category: document.getElementById('category').value,
+      date: dateEl.value,
+      note: document.getElementById('note').value.trim(),
+      ts: Date.now()
+    };
+
+    state.items.push(item);
+    if (!save()) { state.items.pop(); return; }
+
+    amountEl.value = '';
+    document.getElementById('note').value = '';
+    amountEl.focus();
+    render();
+    showToast(item.type === 'expense' ? '已记一笔支出' : '已记一笔收入');
+  });
+
+  document.getElementById('list').addEventListener('click', function (e) {
+    var btn = e.target.closest('.del');
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    var idx = -1;
+    for (var i = 0; i < state.items.length; i++) {
+      if (state.items[i].id === id) { idx = i; break; }
+    }
+    if (idx === -1) return;
+    var removed = state.items[idx];
+    state.items.splice(idx, 1);
+    if (!save()) { state.items.splice(idx, 0, removed); return; }
+    render();
+    showToast('已删除');
+  });
+
+  // ---------- 启动（模拟加载，展示加载态） ----------
+  load();
+  renderCategories();
+  document.getElementById('date').value = todayStr();
+  render();
+  setTimeout(function () {
+    state.loading = false;
+    render();
+  }, 350);
+})();
+</script>
+</body>
+</html>
